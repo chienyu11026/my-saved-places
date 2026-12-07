@@ -1,0 +1,8 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // 只有擁有者能讀寫；OWNER_EMAIL 由 tools/fb_upload.py 部署前替換
+    function owner() { return request.auth != null && request.auth.token.email == "OWNER_EMAIL" && request.auth.token.email_verified; }
+    match /{coll}/{id} { allow read, write: if owner(); }
+  }
+}
