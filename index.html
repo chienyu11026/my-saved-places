@@ -97,6 +97,7 @@ form.add .hint{font-weight:400;font-size:13px;color:var(--mute)}
 .q{display:grid;gap:8px;margin-top:16px;max-width:640px}
 .qi{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .qi div{flex:1}.qi .st{font-size:12px;border-radius:4px;padding:1px 6px;background:var(--tint);color:var(--blue-d);white-space:nowrap}
+.qi .gm,.add .gm{font-size:13px;font-weight:700;color:var(--blue-d);white-space:nowrap;text-decoration:none;border:1px solid var(--blue);border-radius:6px;padding:3px 8px}.qi .gm:hover,.add .gm:hover{background:var(--tint)}.add .gm{display:inline-block;width:fit-content;justify-self:start;margin-top:-4px}.add .gm[hidden]{display:none}
 .qi .st.done{background:#e6f4ea;color:#1e7e34}
 .x{font:inherit;border:0;background:none;color:var(--mute);font-size:20px;cursor:pointer;min-width:44px;min-height:44px}
 dialog{border:0;border-radius:14px;padding:20px;max-width:min(92vw,420px);width:100%;box-shadow:0 10px 40px rgba(22,50,74,.25)}
@@ -151,6 +152,7 @@ dialog .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin
       <label>Google 地圖連結或店名
         <input type="text" id="aq" required placeholder="例：https://maps.app.goo.gl/… 或 高雄 秋香麵店">
         <span class="hint">店名請加上城市，比較不會找錯。</span></label>
+      <a class="gm" id="agm" href="#" target="_blank" rel="noopener" hidden>在 Google 地圖查看「<span id="agmq"></span>」↗</a>
       <label>存到哪個清單<select id="al"></select></label>
       <label>備註（可不填）<input type="text" id="an" placeholder="例：朋友推薦、週一公休"></label>
       <div><button class="btn" type="submit" id="abtn">加入待新增</button></div>
@@ -181,6 +183,7 @@ const ABBR={'餐廳':'食','咖啡甜點':'甜','酒吧':'酒','景點':'景','�
 const REASON=['已歇業','暫停營業','Google 無法取得位置資訊','非商家地點（無 Google 資料）','名稱只是地址','Google 上沒有類型與評論','停車場'];
 const WHY={'已歇業':'Google 標示為已歇業／永久停業。','暫停營業':'Google 標示暫停營業。','Google 無法取得位置資訊':'Google 匯出時註明「無法取得這個已儲存地點的位置資訊」，多半是已下架的地點。','非商家地點（無 Google 資料）':'只是地圖上的一個座標點，沒有對應的商家。','名稱只是地址':'名稱就是地址或座標，看不出是什麼地方。','Google 上沒有類型與評論':'Google 查不到類型也沒有評論，可能已下架或是自己標的點；部分仍是有效景點，請自行判斷。','停車場':'停車場通常是當次行程用的，事後多半不需要。'};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const gmUrl=q=>{q=String(q||'').trim();const m=q.match(/https?:\/\/\S+/);return m&&/^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)/.test(m[0])?m[0]:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);};
 const safeUrl=u=>/^https:\/\//.test(u||'')?u:'#';
 const $=id=>document.getElementById(id);
 let P=[],BY={},st={ar:new Set(['南部']),rg:new Set(['高雄市']),ci:'',li:'',t:'餐廳',sc:'',q:''},view='all',limit=400;
@@ -233,7 +236,7 @@ function renderClean(){const [g,total]=cleanGroups();$('n-clean').textContent=to
   h+=`<h2>${r}<span class="k">${A.length} 個${gone?`・已刪除 ${gone}`:''}</span></h2><p class="note">${WHY[r]}</p><div class="grid">${show.map(p=>card(p,true)).join('')}</div>`;}
  $('cout').innerHTML=h;}
 function renderAdd(){const pend=ADD.filter(x=>x.status!=='done').length;$('n-add').textContent=pend||'';
- $('qlist').innerHTML=ADD.length?ADD.map(x=>`<div class="qi"><div><b>${esc(x.q)}</b><div class="k">存到：${esc(x.list)}${x.note?' · '+esc(x.note):''}</div></div><span class="st${x.status==='done'?' done':''}">${x.status==='done'?'已存入':'待同步'}</span>${x.status==='done'?'':`<button class="x" data-del="${esc(x.id)}" aria-label="移除 ${esc(x.q)}">×</button>`}</div>`).join(''):'<p class="empty">目前沒有待新增的地點。</p>';}
+ $('qlist').innerHTML=ADD.length?ADD.map(x=>`<div class="qi"><div><b>${esc(x.q)}</b><div class="k">存到：${esc(x.list)}${x.note?' · '+esc(x.note):''}</div></div><a class="gm" href="${esc(gmUrl(x.q))}" target="_blank" rel="noopener" title="在 Google 地圖搜尋">Google 地圖 ↗</a><span class="st${x.status==='done'?' done':''}">${x.status==='done'?'已存入':'待同步'}</span>${x.status==='done'?'':`<button class="x" data-del="${esc(x.id)}" aria-label="移除 ${esc(x.q)}">×</button>`}</div>`).join(''):'<p class="empty">目前沒有待新增的地點。</p>';}
 function dock(){const n=[...SEL.values()].filter(s=>s.status!=='deleted').length;$('selN').textContent=n;$('dock').classList.toggle('on',n>0);}
 function all(){render();renderClean();renderAdd();dock();}
 const WIDE=matchMedia('(min-width:1000px)');
@@ -280,9 +283,10 @@ $('dlg').addEventListener('close',async()=>{const v=$('dlg').returnValue,id=edId
  try{if(v==='reset'){OV.delete(id);await db.collection('cats').doc(id).delete();}
   else if(v==='ok'){const o={t:$('dT').value,sc:$('dS').value.trim().slice(0,30)};OV.set(id,o);await db.collection('cats').doc(id).set({...o,n:BY[id].n,at:Date.now()});}}
  catch(e){$('dbmsg').hidden=false;$('dbmsg').textContent='分類沒有存進去，請再試一次。';}all();});
+$('aq').addEventListener('input',()=>{const q=$('aq').value.trim();$('agm').hidden=!q;$('agm').href=gmUrl(q);$('agmq').textContent=q.length>30?q.slice(0,30)+'…':q;});
 $('addf').addEventListener('submit',async e=>{e.preventDefault();if(!need())return;const q=$('aq').value.trim();if(!q)return;
  const id='a'+Date.now().toString(36);const o={q:q.slice(0,500),list:$('al').value,note:$('an').value.trim().slice(0,200),status:'pending',at:Date.now()};
- $('abtn').disabled=true;try{await db.collection('add').doc(id).set(o);ADD.unshift({id,...o});$('aq').value='';$('an').value='';}catch(err){$('dbmsg').hidden=false;$('dbmsg').textContent='沒有加入成功，請再試一次。';}
+ $('abtn').disabled=true;try{await db.collection('add').doc(id).set(o);ADD.unshift({id,...o});$('aq').value='';$('agm').hidden=true;$('an').value='';}catch(err){$('dbmsg').hidden=false;$('dbmsg').textContent='沒有加入成功，請再試一次。';}
  $('abtn').disabled=false;renderAdd();});
 $('qlist').addEventListener('click',async e=>{const b=e.target.closest('[data-del]');if(!b||!need())return;const id=b.dataset.del;ADD=ADD.filter(x=>x.id!==id);renderAdd();try{await db.collection('add').doc(id).delete()}catch(err){}});
 /* ---------- 事件 ---------- */
