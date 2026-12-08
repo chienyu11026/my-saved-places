@@ -105,7 +105,7 @@ form.add .hint{font-weight:400;font-size:13px;color:var(--mute)}
 .qi .st.done{background:#e6f4ea;color:#1e7e34}
 .x{font:inherit;border:0;background:none;color:var(--mute);font-size:20px;cursor:pointer;min-width:44px;min-height:44px}
 dialog{border:0;border-radius:14px;padding:20px;max-width:min(92vw,420px);width:100%;box-shadow:0 10px 40px rgba(22,50,74,.25)}
-dialog::backdrop{background:rgba(22,50,74,.35)}
+dialog [hidden]{display:none}dialog::backdrop{background:rgba(22,50,74,.35)}
 dialog h3{margin:0 0 4px}dialog .row{display:grid;gap:6px;margin:12px 0}
 dialog .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
 @media (prefers-reduced-motion:reduce){.dock{transition:none}}
@@ -170,7 +170,7 @@ dialog .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin
     <h3 id="dlgName"></h3>
     <p class="k" id="dlgCats"></p>
     <div class="row"><label for="dT">大分類</label><select id="dT"></select></div>
-    <div class="row"><label for="dS">細分類（可自己輸入新的）</label><input type="text" id="dS" list="dSL"><datalist id="dSL"></datalist></div>
+    <div class="row"><label for="dSs">細分類</label><select id="dSs"></select><input type="text" id="dS" placeholder="輸入新的細分類" hidden></div>
     <div class="acts"><button class="btn ghost" value="reset" id="dReset">恢復自動分類</button><button class="btn ghost" value="cancel">取消</button><button class="btn" value="ok">儲存</button></div>
   </form>
 </dialog>
@@ -306,13 +306,17 @@ async function setSel(id,on){if(!need())return;const p=BY[id];if(!p)return;
   else{SEL.delete(id);await db.collection('unsave').doc(id).delete();}}catch(e){$('dbmsg').hidden=false;$('dbmsg').textContent='勾選沒有存進去，請再試一次。';}
  all();}
 let edId=null;
-$('dT').addEventListener('change',()=>fillSubs($('dT').value));
-function fillSubs(t){const s=new Set(P.filter(p=>T(p)===t).map(SC).filter(Boolean));$('dSL').innerHTML=[...s].map(x=>`<option value="${esc(x)}">`).join('');}
+$('dT').addEventListener('change',()=>fillSubs($('dT').value,''));
+$('dSs').addEventListener('change',()=>{const n=$('dSs').value==='__new';$('dS').hidden=!n;if(n){$('dS').value='';$('dS').focus();}});
+function fillSubs(t,cur){const c=new Map();P.forEach(p=>{if(T(p)!==t)return;const x=SC(p);if(x)c.set(x,(c.get(x)||0)+1)});if(cur&&!c.has(cur))c.set(cur,0);
+ const xs=[...c.keys()].sort((a,b)=>/^其他/.test(a)-/^其他/.test(b)||c.get(b)-c.get(a));
+ $('dSs').innerHTML='<option value="">（不指定）</option>'+xs.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')+'<option value="__new">＋自己輸入新的…</option>';
+ $('dSs').value=cur||'';$('dS').hidden=true;$('dS').value='';}
 function openEd(id){const p=BY[id];if(!p)return;edId=id;$('dlgName').textContent=p.n;$('dlgCats').textContent=p.cs&&p.cs.length?'Google 類型：'+p.cs.join('、'):'Google 沒有提供類型';
- $('dT').innerHTML=TYPES.filter(t=>t!=='待分類').map(t=>`<option ${t===T(p)?'selected':''}>${t}</option>`).join('');fillSubs(T(p));$('dS').value=SC(p);$('dReset').hidden=!OV.has(id);$('dlg').showModal();}
+ $('dT').innerHTML=TYPES.filter(t=>t!=='待分類').map(t=>`<option ${t===T(p)?'selected':''}>${t}</option>`).join('');fillSubs(T(p),SC(p));$('dReset').hidden=!OV.has(id);$('dlg').showModal();}
 $('dlg').addEventListener('close',async()=>{const v=$('dlg').returnValue,id=edId;if(!id||v==='cancel'||!need())return;
  try{if(v==='reset'){OV.delete(id);await db.collection('cats').doc(id).delete();}
-  else if(v==='ok'){const o={t:$('dT').value,sc:$('dS').value.trim().slice(0,30)};OV.set(id,o);await db.collection('cats').doc(id).set({...o,n:BY[id].n,at:Date.now()});}}
+  else if(v==='ok'){const o={t:$('dT').value,sc:($('dSs').value==='__new'?$('dS').value:$('dSs').value).trim().slice(0,30)};OV.set(id,o);await db.collection('cats').doc(id).set({...o,n:BY[id].n,at:Date.now()});}}
  catch(e){$('dbmsg').hidden=false;$('dbmsg').textContent='分類沒有存進去，請再試一次。';}all();});
 $('aq').addEventListener('input',()=>{const q=$('aq').value.trim();$('agm').hidden=!q;$('agm').href=gmUrl(q);$('agmq').textContent=q.length>30?q.slice(0,30)+'…':q;});
 $('addf').addEventListener('submit',async e=>{e.preventDefault();if(!need())return;const q=$('aq').value.trim();if(!q)return;
