@@ -92,7 +92,7 @@ footer{color:var(--mute);font-size:13px;padding-bottom:110px;border-top:1px soli
 .item.cur{background:#e4f0fb;box-shadow:3px 0 0 var(--blue) inset}
 #gpane{position:absolute;inset:0;z-index:20;background:#fff;display:flex;flex-direction:column}#gpane[hidden]{display:none}
 .gbar{display:flex;align-items:center;gap:10px;padding:6px 8px;border-bottom:1px solid var(--line);font-size:13px}.gbar b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gbar button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 8px;cursor:pointer;white-space:nowrap}.gbar a{color:var(--blue-d);font-weight:700;text-decoration:none;white-space:nowrap}
-#gframe{flex:1;border:0;width:100%}
+#gframe{flex:1;border:0;width:100%}#gframe[hidden],#gdet[hidden]{display:none}#gdet{flex:1;overflow:auto}#gdet gmp-place-details{width:100%}#gdet .note{padding:12px}.gbar .gt[aria-pressed=true]{background:var(--blue-d);border-color:var(--blue-d);color:#fff}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin:10px 0}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 form.add{display:grid;gap:12px;max-width:640px;background:var(--tint);padding:16px;border-radius:12px}
@@ -141,7 +141,7 @@ dialog .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin
   <section id="v-all"><div id="out"></div></section>
   <section id="v-map" hidden>
     <div class="legend" id="legend"></div>
-    <div id="mapbox"><div id="map"></div><div id="gpane" hidden><div class="gbar"><button type="button" id="gback">← 回到地點地圖</button><b id="gname"></b><a id="gopen" target="_blank" rel="noopener">在 Google 地圖開啟 ↗</a></div><iframe id="gframe" title="Google 地圖地點資訊" referrerpolicy="no-referrer-when-downgrade"></iframe></div><div class="mapbtns"><button type="button" id="fitTw">台灣全圖</button><button type="button" id="fitAll">符合篩選的全部</button></div><div id="mapinfo" hidden></div></div>
+    <div id="mapbox"><div id="map"></div><div id="gpane" hidden><div class="gbar"><button type="button" id="gback">← 回到地點地圖</button><b id="gname"></b><button type="button" class="gt" data-gt="info" aria-pressed="true">資訊</button><button type="button" class="gt" data-gt="map" aria-pressed="false">地圖</button><a id="gopen" target="_blank" rel="noopener">開啟 ↗</a></div><div id="gdet"></div><iframe id="gframe" title="Google 地圖地點位置" referrerpolicy="no-referrer-when-downgrade" hidden></iframe></div><div class="mapbtns"><button type="button" id="fitTw">台灣全圖</button><button type="button" id="fitAll">符合篩選的全部</button></div><div id="mapinfo" hidden></div></div>
     <p class="note">滾輪或雙指縮放、拖曳移動，放大後會直接顯示店名。點一個點看詳細，再點名稱打開 Google 地圖。地圖跟上方篩選連動。</p>
   </section>
   </div>
@@ -257,8 +257,23 @@ function embedUrl(p){if(/^c\d+$/.test(p.id))return 'https://maps.google.com/maps
  return 'https://maps.google.com/maps?q='+encodeURIComponent(p.n+' '+(p.a||''))+'&hl=zh-TW&output=embed';}
 let curId=null;
 function markCur(){document.querySelectorAll('.item.cur').forEach(x=>x.classList.remove('cur'));if(!curId)return;document.querySelectorAll('a[data-pid]').forEach(a=>{if(a.dataset.pid===curId)a.closest('.item').classList.add('cur')});}
-function showPlace(id){const p=BY[id];if(!p)return;curId=id;$('gname').textContent=p.n;$('gopen').href=safeUrl(p.u);$('gframe').src=embedUrl(p);$('gpane').hidden=false;markCur();}
-function hidePlace(){curId=null;$('gpane').hidden=true;$('gframe').src='about:blank';markCur();}
+const PID=(()=>{try{return JSON.parse(localStorage.__pid||'{}')}catch(e){return {}}})();
+async function placeId(p){if(PID[p.id])return PID[p.id];
+ const body={textQuery:(p.n+' '+(p.a||'')).trim(),languageCode:'zh-TW'};
+ if(p.la!=null&&p.lo!=null)body.locationBias={circle:{center:{latitude:p.la,longitude:p.lo},radius:300}};
+ const r=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':CFG.mapsKey,'X-Goog-FieldMask':'places.id'},body:JSON.stringify(body)});
+ const j=await r.json();const pid=j.places&&j.places[0]&&j.places[0].id;
+ if(pid){PID[p.id]=pid;try{localStorage.__pid=JSON.stringify(PID)}catch(e){}}return pid||null;}
+let gUrl='';
+function gtab(v){document.querySelectorAll('.gbar .gt').forEach(b=>b.setAttribute('aria-pressed',b.dataset.gt===v));$('gdet').hidden=v!=='info';$('gframe').hidden=v!=='map';if(v==='map'&&$('gframe').src!==gUrl)$('gframe').src=gUrl;}
+async function showPlace(id){const p=BY[id];if(!p)return;curId=id;$('gname').textContent=p.n;$('gopen').href=safeUrl(p.u);gUrl=embedUrl(p);$('gframe').removeAttribute('src');$('gpane').hidden=false;markCur();gtab('info');
+ $('gdet').innerHTML='<p class="note">讀取 Google 地圖資訊中…</p>';let pid=null;
+ try{await google.maps.importLibrary('places');pid=await placeId(p);}catch(e){}
+ if(curId!==id)return;
+ if(!pid){$('gdet').innerHTML='<p class="note">Google 找不到這個地點的詳細資訊，改顯示地圖。</p>';gtab('map');return;}
+ $('gdet').innerHTML=`<gmp-place-details><gmp-place-details-place-request place="${esc(pid)}"></gmp-place-details-place-request><gmp-place-all-content></gmp-place-all-content></gmp-place-details>`;}
+document.addEventListener('click',e=>{const b=e.target.closest('.gbar .gt');if(b)gtab(b.dataset.gt);});
+function hidePlace(){curId=null;$('gpane').hidden=true;$('gframe').removeAttribute('src');$('gdet').innerHTML='';markCur();}
 $('gback').addEventListener('click',hidePlace);
 document.addEventListener('click',e=>{const a=e.target.closest('a[data-pid]');if(!a||!splitOn()||e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();showPlace(a.dataset.pid);});
 /* ---------- 地圖（Google Maps JavaScript API） ---------- */
