@@ -11,7 +11,7 @@
    IDEA: 旅遊指南書的地名索引——國家是章、城市是節、細分類是索引標籤
    PICTURE: 「地圖」分頁的點位地圖；首頁頂端是各國收藏數的行李牌
    COLOUR and TYPE: 白底、淺天藍為主色、深海藍字、珊瑚紅只用在刪除；Noto Sans TC
-   LAYOUT: 標題＋行李牌 → 分頁 → 篩選 → 分組卡片；手機單欄 */
+   LAYOUT: 標題＋行李牌 → 分頁 → 篩選 → 清單（電腦版右側並排地圖）；手機單欄、地圖另一分頁 */
 :root{color-scheme:light;--bg:#fff;--tint:#eef6fd;--tint2:#dcecfa;--blue:#4a9fe0;--blue-d:#1d6fb3;--ink:#16324a;--mute:#5e7387;--line:#d6e6f4;--red:#e2574c;--red-bg:#fdeeed}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
@@ -55,6 +55,7 @@ h4{font-size:14px;margin:14px 0 6px;color:var(--mute);font-weight:500}
 .meta{font-size:13px;color:var(--mute);margin-top:2px;overflow-wrap:anywhere}.meta .r{white-space:nowrap;color:var(--ink)}
 .badge{font:inherit;display:inline-block;font-size:12px;background:var(--tint);color:var(--blue-d);border:1px dashed var(--blue);border-radius:4px;padding:1px 6px;margin:0;cursor:pointer;flex:none;white-space:nowrap}
 .badge.man{border-style:solid}
+@media (min-width:641px){.item .badge{width:10.5em;overflow:hidden;text-overflow:ellipsis;text-align:left}}
 .flag{display:inline-block;flex:none;font-size:12px;background:var(--red-bg);color:var(--red);border-radius:4px;padding:1px 6px;margin:0;white-space:nowrap}
 .un{flex:none;display:flex;align-items:center;justify-content:center;cursor:pointer;min-width:32px;min-height:32px}
 .un small{font-size:11px;color:var(--mute);margin-left:3px}
@@ -75,6 +76,7 @@ footer{color:var(--mute);font-size:13px;padding-bottom:110px;border-top:1px soli
 .dock .btn{background:transparent;box-shadow:0 0 0 1px #fff inset}
 .authbar{display:flex;gap:8px;align-items:center;margin-left:auto;order:2;font-size:12px;color:var(--mute)}.authbar .btn{min-height:30px;padding:4px 10px;font-size:13px}
 .msg{font-size:14px;color:var(--red);margin:0 0 10px}
+@media (min-width:1000px){nav.tabs button[data-v=map]{display:none}#split.both{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,44%);gap:16px;align-items:start}#split.both #v-map{position:sticky;top:52px}#split.both #mapbox{height:calc(100vh - 100px)}#split.both #v-map .note{display:none}#split.both .legend{margin:0 0 6px}}
 #mapbox{position:relative;height:min(72vh,640px);border:1px solid var(--line);border-radius:12px;background:var(--tint);overflow:hidden}
 #map{position:absolute;inset:0;background:#eef6fd}
 .tag.ot{border-style:dashed}
@@ -128,12 +130,14 @@ dialog .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin
     <div class="chips subs" id="subs" hidden></div>
     <p class="count" id="count"></p>
   </div>
+  <div id="split">
   <section id="v-all"><div id="out"></div></section>
   <section id="v-map" hidden>
     <div class="legend" id="legend"></div>
     <div id="mapbox"><div id="map"></div><div class="mapbtns"><button type="button" id="fitTw">台灣全圖</button><button type="button" id="fitAll">符合篩選的全部</button></div><div id="mapinfo" hidden></div></div>
     <p class="note">滾輪或雙指縮放、拖曳移動，放大後會直接顯示店名。點一個點看詳細，再點名稱打開 Google 地圖。地圖跟上方篩選連動。</p>
   </section>
+  </div>
   <section id="v-clean" hidden>
     <p class="note">建議檢查、可能要從 Google 地圖刪除的地點，依原因分組。勾右邊的「取消儲存」，勾好後回到和 Claude 的對話說「同步」，Claude 會先列出清單請你確認，再到你的 Google 地圖逐筆取消儲存。</p>
     <div class="tools"><button class="btn ghost" id="selGroup">勾選「已歇業」全部</button><button class="btn ghost" id="hideDone" aria-pressed="false">隱藏已刪除</button></div>
@@ -192,7 +196,7 @@ function card(p,clean){const t=T(p),sc=SC(p),man=OV.has(p.id);
  const s=SEL.get(p.id),gone=s&&s.status==='deleted',chk=s&&!gone;
  const box=gone?`<span class="ok">已取消儲存</span>`:`<label class="un" title="勾選＝取消儲存"><input type="checkbox" class="cb" data-id="${esc(p.id)}" ${chk?'checked':''} ${db?'':'disabled'} aria-label="取消儲存 ${esc(p.n)}"><small>取消</small></label>`;
  const loc=clean?esc(p.co+' '+p.ci+' '+p.di)+' · ':'';
- return `<div class="item${chk?' sel':''}${gone?' gone':''}" title="${esc(p.n)}｜清單：${esc(p.l.join('、'))}"><span class="dot" style="background:${COL[t]||COL['其他']}"></span><a href="${esc(safeUrl(p.u))}" target="_blank" rel="noopener">${esc(p.n)}</a><span class="meta">${loc}${meta}</span>${fl}<button type="button" class="badge${man?' man':''}" data-ed="${esc(p.id)}" title="修改分類">${esc(t)}${sc?' › '+esc(sc):''}</button>${box}</div>`;}
+ return `<div class="item${chk?' sel':''}${gone?' gone':''}" title="${esc(p.n)}｜清單：${esc(p.l.join('、'))}"><span class="dot" style="background:${COL[t]||COL['其他']}"></span><button type="button" class="badge${man?' man':''}" data-ed="${esc(p.id)}" title="修改分類">${esc(t)}${sc?' › '+esc(sc):''}</button><a href="${esc(safeUrl(p.u))}" target="_blank" rel="noopener">${esc(p.n)}</a><span class="meta">${loc}${meta}</span>${fl}${box}</div>`;}
 function base(){const q=st.q.toLowerCase();return P.filter(p=>(!st.ar||AR(p)===st.ar)&&(!st.rg||RG(p)===st.rg)&&(!st.ci||(st.ci==='~'?!SUBK(p):SUBK(p)===st.ci))&&(!st.li||p.l.includes(st.li))&&(!q||(p.n+' '+p.a+' '+p.c+' '+SC(p)).toLowerCase().includes(q)));}
 function filtered(){return base().filter(p=>(!st.t||T(p)===st.t)&&(!st.sc||SC(p)===st.sc));}
 function tags(){const m=group(P,AR);$('tags').innerHTML=ARO.filter(k=>m.has(k)).map(k=>`<button class="tag${k===OT?' ot':''}" data-ar="${esc(k)}" aria-pressed="${st.ar===k}">${esc(k)} <em>${m.get(k).length}</em></button>`).join('');}
@@ -207,6 +211,7 @@ function chips(){const b=base(),m=group(b,T);$('types').innerHTML=`<button class
 function renderList(){const a=filtered();$('count').textContent=`顯示 ${a.length} 個地點`;
  if(view==='map'){drawMap(a);return;}
  if(view!=='all')return;
+ if(WIDE.matches)drawMap(a);
  if(!a.length){$('out').innerHTML='<p class="empty">沒有符合條件的地點，試著清除篩選。</p>';return;}
  const show=a.slice(0,limit);let h='';const cnt=group(a,RG);
  const grid=C=>{C.sort((x,y)=>TYPES.indexOf(T(x))-TYPES.indexOf(T(y))||SC(x).localeCompare(SC(y)));return `<div class="grid">${C.map(p=>card(p)).join('')}</div>`;};
@@ -226,10 +231,12 @@ function renderAdd(){const pend=ADD.filter(x=>x.status!=='done').length;$('n-add
  $('qlist').innerHTML=ADD.length?ADD.map(x=>`<div class="qi"><div><b>${esc(x.q)}</b><div class="k">存到：${esc(x.list)}${x.note?' · '+esc(x.note):''}</div></div><span class="st${x.status==='done'?' done':''}">${x.status==='done'?'已存入':'待同步'}</span>${x.status==='done'?'':`<button class="x" data-del="${esc(x.id)}" aria-label="移除 ${esc(x.q)}">×</button>`}</div>`).join(''):'<p class="empty">目前沒有待新增的地點。</p>';}
 function dock(){const n=[...SEL.values()].filter(s=>s.status!=='deleted').length;$('selN').textContent=n;$('dock').classList.toggle('on',n>0);}
 function all(){render();renderClean();renderAdd();dock();}
-function tab(v){view=v;document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
- ['all','map','clean','add'].forEach(k=>$('v-'+k).hidden=k!==v);$('filters').hidden=!(v==='all'||v==='map');
+const WIDE=matchMedia('(min-width:1000px)');
+function tab(v){if(WIDE.matches&&v==='map')v='all';view=v;const both=WIDE.matches&&v==='all';$('split').classList.toggle('both',both);document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
+ ['all','map','clean','add'].forEach(k=>$('v-'+k).hidden=!(k===v||(both&&k==='map')));$('filters').hidden=!(v==='all'||v==='map');
  try{history.replaceState(null,'',v==='all'?location.pathname:'#'+v)}catch(e){}
- if(v==='map'){fitNext=true;initMap();}renderList();renderClean();}
+ if(v==='map'||both){fitNext=true;initMap();}renderList();renderClean();}
+WIDE.addEventListener('change',()=>tab(view));
 /* ---------- 地圖（Google Maps JavaScript API） ---------- */
 let map=null,markers=[],fitNext=true,mapLoading=false,iw=null;
 const TWB={south:21.9,west:119.3,north:25.4,east:122.1};
@@ -295,7 +302,7 @@ function boot(d){P=d;BY={};d.forEach(p=>BY[p.id]=p);
  const lists=[...new Set(P.flatMap(p=>p.l))];$('list').innerHTML='<option value="">全部清單</option>'+lists.map(l=>`<option>${esc(l)}</option>`).join('');
  $('al').innerHTML=['已加星號',...lists.filter(l=>l!=='已加星號')].map(l=>`<option>${esc(l)}</option>`).join('');
  const tw=P.filter(p=>p.co==='台灣').length;$('sub').innerHTML=`<b>${P.length}</b> 個地點`;
- $('n-all').textContent=P.length;all();const h=location.hash.slice(1);if(['map','clean','add'].includes(h))tab(h);}
+ $('n-all').textContent=P.length;all();const h=location.hash.slice(1);tab(['map','clean','add'].includes(h)?h:'all');}
 const docs=s=>(s.docs||[]).map(d=>({id:d.id,v:d.data()||{}}));
 onAuthStateChanged(auth,async u=>{unsubs.forEach(f=>f());unsubs=[];db=null;
  $('loginBtn').hidden=!!u;$('logoutBtn').hidden=!u;$('who').textContent=u?u.email:'';
